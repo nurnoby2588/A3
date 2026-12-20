@@ -2,7 +2,7 @@
 
 
 ## Project Overview
-EventHive is a postgreSQL database for and event ticketing platform. Organizers run event and users book tickets form them. One booking can cover several tickets, and a cancelled booking keeps its record but released it seats. The database answers two questions an organizer cares about : which events have never received a booking, and how much each popular event has earned from confirmed bookings.
+EventHive is a PostgreSQL database for and event ticketing platform. Organizers run events and users book tickets for them. One booking can cover several tickets, and a cancelled booking keeps its record but released its seats. The database answers two questions an organizer cares about: which events have never received a booking, and how much each popular event has earned from confirmed bookings.
 
 
 ## Files
@@ -27,8 +27,7 @@ EventHive is a postgreSQL database for and event ticketing platform. Organizers 
 - `bookings.total_price` is a snapshot of tickets × ticket price at the time of booking. Later price changes to the event do not change old bookings.
 - A trigger stops an organizer from booking tickets for their own event. Organizers can still book events run by someone else.
 - Passwords are stored as hashes, never as plain text.
-- Foreign keys use `ON DELETE RESTRICT`, so an event with bookings (or a user with events or bookings) cannot be deleted by accident and booking history is preserved.
-- Changing `available_seats` when a booking is made or cancelled is application logic and is not automated by a trigger. The sample dataset already contains seat counts that reflect its bookings, so a trigger that reduced seats again on insert would break it.
+- Seat counts change when a booking is made or cancelled. That is application logic here, not a trigger.
 
 ## Database Tables
  
@@ -107,27 +106,14 @@ Three conditions are joined with `AND`: the category is `tech`, `available_seats
  
 - `WHERE b.status = 'confirmed'` removes cancelled bookings before grouping, because `WHERE` filters rows.
 - `GROUP BY e.id, e.title` makes one group per event. Grouping by ID keeps two events with the same title separate.
-- `COUNT(b.id)` counts confirmed bookings, and `SUM(b.tickets_booked)` adds the tickets, because one booking can cover several tickets.
+- `COUNT(*)` counts confirmed bookings, and `SUM(b.tickets_booked)` adds the tickets, because one booking can cover several tickets.
 - `SUM(b.total_price)` adds the price stored at booking time, so a later price change does not alter the revenue.
-- `HAVING COUNT(b.id) > 2` removes groups with two or fewer confirmed bookings, because `HAVING` filters groups after the aggregates are calculated.
+- `HAVING COUNT(*) > 2` removes groups with two or fewer confirmed bookings, because `HAVING` filters groups after the aggregates are calculated.
 - `ORDER BY revenue DESC, e.id ASC` shows the highest revenue first and breaks ties with the smaller event ID.
  
 ---
  
-## How to Run
- 
-```bash
-createdb eventhive
-psql -d eventhive -f schema.sql
-# optional: load the official sample data, then
-psql -d eventhive -f queries.sql
-```
- 
-The queries were tested in PostgreSQL 16 against the official sample dataset (5 users, 7 events, 15 bookings), and the output matches the expected results for column names, row order and values.
- 
----
- 
- 
+
 ## Viva Video
  
 Video link: https://drive.google.com/drive/folders/1JyVaUYYI79imE2KvohJ-jS8wiB4LH16e
